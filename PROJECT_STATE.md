@@ -1,9 +1,12 @@
-# PROJECT_STATE — Solar Flare Nowcasting on Aditya-L1 (TWIN-X)
+# Project notes: Solar Flare Nowcasting on Aditya-L1 (TWIN-X)
+
+The detailed record behind the README: what was built, every result, and the bugs
+along the way.
 
 **Owner:** Saqlain · **Status:** Complete. Full pipeline on real Aditya-L1 data,
 three validated outputs (detect / warn / classify), and a live demo frontend.
 Headline result: HEL1OS hard X-rays lead the soft peak by ~3.4 min vs GOES's
-44 s. Results in sections 6-7c; remaining work in section 12.
+44 s. Results are in sections 6 to 7c, remaining work in section 12.
 
 ---
 
@@ -37,7 +40,7 @@ comparison measures the instruments, not the code.
 
 **Notebooks** (`notebooks/`): `01_explore_goes`, `02_neupert_all_flares`,
 `03_cadence_experiment`, `04_cleaning`, `05_windows_and_labels`, `06_split`,
-`07_baseline`. Exploration only now - the logic lives in `src/`.
+`07_baseline`, `08_hard_lead_aditya`. Exploration only; the logic lives in `src/`.
 
 **GOES pipeline** (root): `run_pipeline.py` runs 02->07 for any date range;
 `config.py` is the single source of truth for every knob.
@@ -89,7 +92,7 @@ comparison measures the instruments, not the code.
 
 ---
 
-## 4. Measured facts (from OUR data - cite, don't re-derive)
+## 4. Measured facts (from the project data)
 
 Physics:
 - **Median flare rise time: 8 min** - physical ceiling on early warning.
@@ -97,7 +100,7 @@ Physics:
 - **GOES xrsa lead: 44 sec** - GOES's harder channel is useless for warning.
 - **HEL1OS hard lead: MEASURED (nb08) = median 3.38 min (202 s)**, 95% CI
   [2.95, 3.85], n=418 detectable flares (98% of measured). ~4.6x GOES's 44 s.
-  Model-free physics - the single most quotable number. Full detail in 7b.1.
+  No model involved. Full detail in 7b.1.
 - **e-folding decay ~12.6 min, class-independent.**
 - **Horizon:** 5-min ~98% nowcastable; ~83% at 10 min. HORIZON_MIN = 5.
 - **Cadence:** 1s chosen by experiment. store 1s, feed model 10s (180-step
@@ -138,7 +141,7 @@ Warning TSS 0.782 is a **mirage** (precision 0.074, ~1606 false alarms). HSS
 
 ---
 
-## 6. Phase 3 results — GOES learned models (DONE)
+## 6. Phase 3 results: GOES learned models
 
 Shared-trunk TCN, two heads, **warn_weight = 10** (tuned by seed-averaged sweep;
 w=10 won on both mean HSS and tightest spread, confirmed at 5 seeds).
@@ -158,7 +161,7 @@ across fixed split, 5 seeds, and rolling-origin retraining.
 
 ---
 
-## 7. Phase 4 results — real Aditya-L1 (DONE)
+## 7. Phase 4 results: real Aditya-L1
 
 Same code, different instruments. `aditya_dataset.npz`: 59,036 windows, train
 41,955 / val 3,632 / test 13,419, detection positives 43.9%, warning 1.33%,
@@ -183,19 +186,18 @@ Same code, different instruments. `aditya_dataset.npz`: 59,036 windows, train
 | TSS | 0.437 ± 0.064 | **0.544 ± 0.092** |
 | pooled event recall | 79% [72-85%], n=131 | **89% [80-94%], n=87** |
 
-**⚠ SUPERSEDED — RETRACTED, see 7b.2.** The table above compares GOES on 80
-days vs Aditya on its 46 - DIFFERENT flares. The paired same-46-days rebuild
-(7b.2) showed those 46 days were simply easier: on identical days GOES and
-Aditya TIE (GOES recall jumps 79%->91% when restricted to Aditya's dates). Do
-NOT claim "Aditya warns better" - that claim is retracted. Honest statement now:
-Aditya MATCHES the GOES workhorse on identical days, from one newer instrument,
-43% fewer observing days. The differentiator is the physics lead (7b.1).
+**Withdrawn, see 7b.2.** The table above compares GOES on 80 days with Aditya on
+its 46, so the flares are different. Rebuilding GOES on the same 46 days (7b.2)
+showed those days were simply easier: on identical days the two tie, with GOES
+recall rising from 79% to 91%. The claim that Aditya warns better is withdrawn.
+What holds is that Aditya matches GOES on identical days. What sets the project
+apart is the measured lead in 7b.1.
 
 ---
 
-## 7b. Hard-lead physics + fusion interrogation (DONE — this session)
+## 7b. Hard X-ray lead, and testing whether fusion helps
 
-### 7b.1 HEL1OS hard-channel lead (nb08, verified) — THE HEADLINE
+### 7b.1 HEL1OS hard-channel lead (notebook 08), the main result
 - HEL1OS 20-30 keV peaks median **3.38 min (202 s)** before the SoLEXS soft peak,
   95% CI [2.95, 3.85], n=418 detectable flares (98% of measured). vs GOES 44 s =
   ~4.6x. Fast flares (rise<=5 min) still 2.02 min. C 3.22 / M 3.62 min (M>C,
@@ -206,7 +208,7 @@ Aditya MATCHES the GOES workhorse on identical days, from one newer instrument,
 - Lesson: 1-min cadence inflates the derivative lead (2.2->3.0). The GOES anchor
   "FAIL" at 3.0 was that cadence effect, not a bug - run the anchor on the 1s slice.
 
-### 7b.2 Paired same-46-days GOES (build_goes46.py) — RETRACTS "Aditya better"
+### 7b.2 GOES on the same 46 days (build_goes46.py)
 - Subset the GOES dataset.npz to the exact 46 Aditya dates, walk-forward:
   GOES-46 warning HSS 0.477+/-0.049, recall **91% [84-96] n=93**.
   Aditya-46 warning HSS 0.483+/-0.024, recall **87% [79-93] n=87**. -> TIE.
@@ -232,20 +234,19 @@ Aditya MATCHES the GOES workhorse on identical days, from one newer instrument,
   it left warning inside the locked seed band (no regression).
 - Per-event (flux-peak anchored) AUC: fused **0.415**, soft **0.468** - BOTH
   ~chance. Head predicts the base rate (calls everything M+). Hard does NOT help.
-  Classification is the WEAK third output; ship as best-effort label, say so.
+  Classification is the weakest of the three outputs and is labelled that way.
 - Aggregation lesson: mean-over-event AUC read 0.30 (inverted) - a bug, not the
   model. M+ flares have long decay tails; averaging over them anti-correlates
   with class. Anchor the per-event score to the FLUX PEAK (argmax soft). Verified
   on synthetic (mean->0.0, flux-peak->1.0).
 
-### 7b.6 The arc (put in the deck)
+### 7b.6 What this adds up to
 The non-thermal precursor is REAL (3.4 min, measured) but at the MODEL level the
-hard channel is REDUNDANT for short-horizon warning - proved three ways (paired
-days, per-model lead, ablation) and classification agrees. Honest headline: "the
-precursor is real, but for 5-min warning the soft channel already suffices." A
-tested negative result is a contribution, not a gap.
+hard channel is REDUNDANT for short-horizon warning - shown three ways (paired
+days, per-model lead, ablation), and classification agrees. In short: the precursor
+is real, but for a 5-minute warning the soft channel is already enough.
 
-### 7b.7 New files this session
+### 7b.7 Files behind these results
 - notebooks/08_hard_lead_aditya.ipynb - hard-lead measurement + GOES anchor.
 - build_goes46.py - subset GOES dataset.npz to the 46 Aditya dates.
 - lead_time.py - per-model first-fire warning lead.
@@ -258,32 +259,27 @@ tested negative result is a contribution, not a gap.
 
 ---
 
-## 7c. Frontend v1 (DONE — this session)
-- **frontend/twin-x-demo.html** - single self-contained file (vanilla JS +
-  canvas), no build, no server. Opens in any browser; screen-share ready.
-- Replays a REPRESENTATIVE M-class flare: animated coronal-loop background that
-  tenses/warms as the flare builds, a live soft+hard flux trace, and the three
-  outputs (detection / warning / classification). Warning IGNITES ~3 min before
-  peak with a live countdown - driven by the SOFT rise (matches the ablation:
-  hard channel redundant for warning).
-- On-screen honesty label: "representative replay". Timeline built from real
-  flare shapes + the measured ~3-min lead; M1.4 peak; warning fires 3.3 min
-  before peak. Warm-twilight palette (no dark-neon). Type: Syne / Instrument
-  Sans / Spline Sans Mono.
-- Swap to real: replace the SOFT/HARD/DET/WARN/CLS arrays in buildTimeline()
-  with exported model outputs from a real test event - nothing else changes.
-- Lives in frontend/. Deploy via GitHub Pages or Netlify for a live demo link.
+## 7c. Demo frontend
+- `frontend/index.html` is vanilla JS and canvas, with no build step and no server.
+  It opens in any browser.
+- It replays real model outputs on 250 test flares, read from
+  `frontend/events.js`. `export_events.py` generates that file with the same
+  walk-forward folds used for the results above.
+- Pick a flare and it plays the soft and hard light curves with the three outputs:
+  detection, warning and class.
+- If `events.js` is missing, the page falls back to made-up sample data and shows a
+  banner saying so.
 
 ---
 
-## 8. Key findings (these ARE results — put them in the deck)
+## 8. Key findings
 
 - **Architecture is not the warning lever.** CNN warning HSS ~0.50 ~= TCN ~0.50.
   The win came from learned features + focal loss + HSS threshold selection.
   TCN only helped detection. LSTM/Transformer will probably not move warning.
 - **Warning TSS is a mirage under imbalance;** HSS + precision is the honest
   pair. Learned models *lowered* warning TSS while raising HSS 4x and precision
-  6x. That single fact is a slide on its own.
+  6x.
 - **Pooling is valid for event recall, INVALID for window TSS/HSS/precision.**
   Each fold picks its own threshold; pooled window-TSS is not the mean of
   per-fold TSS (it went *negative* on GOES detection while event recall was
@@ -335,7 +331,7 @@ join needs an assertion it matched something; any coverage guard must check
 
 ---
 
-## 10. Reference recipes (verified exact — do not re-derive)
+## 10. Reference recipes
 
 **Causal background** (`clean.causal_background`, reproduces the stored GOES
 `bg_causal` with **0.0 error**):
@@ -351,8 +347,8 @@ quantile straight on 1s data matches only ~21% of it.
 All causal (backward diffs, trailing rolling). Never `np.gradient`.
 
 **HORIZON_MIN = 5**, from `config.py`. Notebook 05 hardcodes a stale `10` - the
-real `dataset.npz` used 5 (`meta[3]`, warning positive rate 1.1%). **Fix that
-stale value in the notebook.**
+real `dataset.npz` used 5 (`meta[3]`, warning positive rate 1.1%). The notebook
+still shows the old value.
 
 **Classification (C vs M+):** mask to active windows (y_class>=1), target M+
 (y_class>=2), pos_weight = C/M+ on active train windows. Per-event score = model
@@ -386,19 +382,13 @@ on val - detection by TSS, warning by HSS.
 
 ---
 
-## 12. NEXT (in priority order)
+## 12. What is left
 
-DONE: full backend (three outputs, honestly characterised) [7b.*] + frontend v1
-[7c]. **The project is functionally complete.** Remaining, in order:
+The pipeline, the evaluation and the demo are finished. Possible next steps:
 
-1. **Deploy the demo** (GitHub Pages: Settings->Pages->main/root, or Netlify
-   drop) for a live link - a real asset for the pitch/interview.
-2. **Deck refresh:** lead with the 3.4-min physics headline; state the model as
-   "matches the GOES workhorse from one newer instrument, 43% fewer days";
-   present the fusion-redundant finding as a TESTED strength, not a gap.
-3. **Optional / future:** swap real model outputs into the demo; longer horizon
-   (8-10 min) where the hard lead MIGHT pay off (coverage drops to ~83%); better
-   classifier (weakest output); React port of the frontend for the MERN stack.
+1. Host the demo, for example on GitHub Pages.
+2. Try a longer horizon of 8 to 10 minutes, where the hard X-ray lead might help.
+   Only about 83% of cases are nowcastable at 10 minutes.
+3. Improve the class prediction, which is the weakest output.
 
-Framework: PyTorch, train on Colab (free GPU), VS Code home base. Frontend:
-vanilla JS + canvas (single file), portable to React.
+Framework: PyTorch, trained on Colab. Frontend: vanilla JS and canvas.
